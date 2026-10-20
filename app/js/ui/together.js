@@ -13,6 +13,7 @@ import { Summary, PhotoStrip, Gallery } from './progress.js';
 import { DaySheet } from './calendar.js';
 import { usePartnerMusic, ListeningLine } from './music.js';
 import { QuizPanel, useQuiz, quizPending } from './quiz.js';
+import { SinceCard } from './since.js';
 
 /** Todo lo de a dos: retos del día, tablero de motivación y rutinas recomendadas. El perfil de mi pareja se abre desde su foto. */
 export function Together() {
@@ -42,6 +43,7 @@ export function Together() {
 
   return html`<div class="view-in">
     <header class="top large"><div><h1>Juntos</h1></div></header>
+    <${SinceCard} />
     <button class="profile-link" onClick=${() => openScreen('partner')}>
       <${Avatar} doc=${partner.doc || { name: partner.name }} size=${46} ring />
       <span class="grow"><b>Ver el perfil de ${partner.name}</b><small class="muted">Su racha, sus fotos y su progreso</small></span>

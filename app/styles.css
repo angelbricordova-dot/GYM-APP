@@ -1048,3 +1048,24 @@ button.mo-cell:disabled { opacity: 1; }
 .pv-points .heart { color: var(--love, #e0245e); }
 .pv-points.debt .heart { color: var(--bad); }
 .pv-stats { align-items: flex-end; } .pv-stats small { white-space: nowrap; }
+
+/* contador de días juntos */
+.since-card { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, var(--s1)), color-mix(in srgb, #ff5c93 18%, var(--s1))); text-align: center; }
+.since-head { display: flex; align-items: center; justify-content: center; gap: 8px; position: relative; }
+.since-head b { font-size: 15px; letter-spacing: .04em; text-transform: uppercase; color: var(--text2); }
+.since-edit { position: absolute; right: 0; font-size: 14px; }
+.since-days { display: flex; align-items: baseline; justify-content: center; gap: 10px; margin: 4px 0 2px; }
+.since-days b { font: 850 64px/1 var(--num); letter-spacing: -.03em; color: var(--accent-text); }
+.since-days span { font-size: 22px; font-weight: 700; color: var(--text2); }
+.since-clock { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 6px 0 8px; }
+.since-clock > div { min-width: 70px; padding: 8px 6px; border-radius: 14px; background: color-mix(in srgb, var(--s1) 70%, transparent); }
+.since-clock b { display: block; font: 800 28px/1.1 var(--num); font-variant-numeric: tabular-nums; }
+.since-clock small { color: var(--text2); font-size: 12px; }
+.since-clock i { font-style: normal; font-weight: 800; color: var(--text2); }
+.since-cal { margin: 4px 0; font-size: 14px; }
+.since-next { margin: 6px 0 0; font-weight: 650; font-size: 15px; }
+.since-next.today { color: var(--accent-text); font-size: 17px; }
+.since-form { display: flex; flex-direction: column; gap: 10px; align-items: stretch; margin-top: 8px; }
+.since-lbl { display: flex; flex-direction: column; gap: 6px; text-align: left; font-weight: 600; }
+.since-btns { display: flex; gap: 8px; }
+.since-btns .btn { flex: 1; }

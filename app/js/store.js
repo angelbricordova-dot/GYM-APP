@@ -9,7 +9,7 @@ const fresh = () => ({
   auth: null, // { token, uid }
   me: null,
   partner: null, // { id, name, doc, updatedAt }
-  proposals: [], vouchers: [], messages: [], challenges: [], routines: [], gifts: [],
+  proposals: [], vouchers: [], messages: [], challenges: [], routines: [], gifts: [], since: null,
   account: null, // { google, email, hasPin }
   invite: null,
   pendingInvite: null, // código que llegó por enlace (?join=CODIGO) antes de tener cuenta
@@ -220,7 +220,7 @@ export async function syncNow() {
       state.partner = d.partner ? { id: d.partner.id, name: d.partner.name, updatedAt: d.partner.updatedAt, doc: d.partner.doc || state.partner?.doc || null, push: !!d.partnerPush } : null;
       state.invite = d.inviteCode;
       if (d.partner && state.pendingInvite) state.pendingInvite = null; // un enlace de invitación ya no aplica si tengo pareja
-      state.proposals = d.proposals; state.vouchers = d.vouchers; state.messages = d.messages; state.challenges = d.challenges || []; state.routines = d.routines || []; state.gifts = d.gifts || [];
+      state.proposals = d.proposals; state.vouchers = d.vouchers; state.messages = d.messages; state.challenges = d.challenges || []; state.routines = d.routines || []; state.gifts = d.gifts || []; state.since = d.since || null;
       state.account = d.account || null;
       reconcilePoints();
       if (notifier && state.partner) {
@@ -431,6 +431,12 @@ export const createChallenge = (c) => act('POST', '/challenges', c);
 export const startChallenge = (id) => act('POST', `/challenges/${id}/start`);
 export const reviewChallenge = (id, action, note = '') => act('POST', `/challenges/${id}/review`, { action, note });
 export const cancelChallenge = (id) => act('POST', `/challenges/${id}/cancel`);
+/** Fecha desde la que somos pareja (la comparten los dos). */
+export async function setSince(date) {
+  const res = await call('POST', '/space/since', { date });
+  if (res.ok) { state.since = res.data.since; commit(); }
+  return res;
+}
 /** Recordarle un reto a mi pareja: le llega una notificación y fijo hasta qué día tiene (si no, pierde puntos). */
 /** Perdonar un reto vencido: devuelve los puntos (si `refund`) y, con `date`, le da otra oportunidad hasta ese día. */
 export const forgiveChallenge = (id, { refund = true, date = null } = {}) => act('POST', `/challenges/${id}/forgive`, { refund, date });
@@ -554,7 +560,7 @@ export async function rename(name) {
 export async function leavePartner() {
   await syncNow(); // primero subo mis cambios para que no se pisen
   const res = await call('POST', '/me/leave');
-  if (res.ok) { state.partner = null; state.messages = []; state.challenges = []; state.proposals = []; state.vouchers = []; state.routines = []; state.gifts = []; state.invite = res.data.inviteCode; commit(); await syncNow(); }
+  if (res.ok) { state.partner = null; state.since = null; state.messages = []; state.challenges = []; state.proposals = []; state.vouchers = []; state.routines = []; state.gifts = []; state.invite = res.data.inviteCode; commit(); await syncNow(); }
   return res;
 }
 /** Ya con cuenta y sin pareja: unirme al espacio de otra persona con su código. */

@@ -358,6 +358,7 @@ async function sync(user, url) {
       ? { id: partnerRec.id, name: partnerRec.name, doc: partnerRec.doc.updatedAt > partnerAt ? publicDoc(partnerRec.doc) : null, updatedAt: partnerRec.doc.updatedAt }
       : null,
     inviteCode: sp && !partnerRec ? sp.inviteCode : null,
+    since: sp?.since || null, // fecha en que empezaron (la comparten los dos)
     proposals, vouchers, messages, challenges, routines, gifts,
     partnerPush: partnerRec ? (partnerRec.push || []).length > 0 : false, // ¿mi pareja puede recibir avisos? (para avisarme si no)
     account: { google: !!user.googleSub, email: user.email || '', hasPin: !!user.hash, push: { devices: (user.push || []).length, prefs: { ...DEFAULT_PREFS, ...user.pushPrefs }, error: user.pushError || null } },
@@ -874,6 +875,25 @@ function bankPoints(doc, items, only = false) {
 
 /** Salir de la vinculación: se conservan los progresos y puntos de cada quien; lo compartido (notas, retos, premios, rutinas) se borra. */
 /** Cambiar mi nombre. Es también con el que entro, así que no puede repetirse. */
+/** La fecha desde la que son pareja: la ve y la puede cambiar cualquiera de los dos. */
+async function setSince(user, body) {
+  const meta = await getMeta();
+  const sp = spaceOf(meta, user.id);
+  if (!sp) return fail(409, 'No tienes un espacio.');
+  const date = String(body.date || '');
+  if (!body.date) delete sp.since;
+  else {
+    const t = Date.parse(`${date}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(t)) return fail(400, 'Elige una fecha.');
+    if (t > Date.now() + 864e5 || t < Date.parse('1990-01-01T00:00:00Z')) return fail(400, 'Esa fecha no es válida.');
+    sp.since = date;
+  }
+  await db.set('meta', meta);
+  const other = sp.users.find((id) => id !== user.id);
+  if (other && sp.since) await push.notify(other, { type: 'notes', title: `💞 ${first(user.name)} puso su fecha de aniversario`, body: 'Ya cuentan los días juntos en Juntos', url: '/?tab=together', tag: 'since' });
+  return json(200, { ok: true, since: sp.since || null });
+}
+
 async function renameMe(user, body) {
   const name = clean(body.name, 20);
   if (name.length < 2) return fail(400, 'El nombre debe tener al menos 2 letras.');
@@ -1267,6 +1287,7 @@ export default async function handler(req) {
     if (path.startsWith('/push/')) return await pushRoutes(user, path, m === 'POST' ? await body() : {}, m);
     if (m === 'POST' && path === '/me/reset') return await resetMe(user);
     if (m === 'POST' && path === '/me/delete') return await deleteMe(user);
+    if (m === 'POST' && path === '/space/since') return await setSince(user, await body());
     if (m === 'POST' && path === '/me/rename') return await renameMe(user, await body());
     if (m === 'POST' && path === '/me/leave') return await leaveMe(user);
     if (m === 'POST' && path === '/history/clear') return await clearHistory(user, await body());

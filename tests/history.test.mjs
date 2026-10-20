@@ -170,3 +170,14 @@ test('al borrar un check-in se libera su foto del servidor (y la foto no pasa de
   assert.equal((await put({}, 200)).status, 200); // se quitó el check-in
   assert.equal((await call('GET', `/photo/${A.uid}/foto-uno-123`, { token: B.token })).status, 404);
 });
+
+test('fecha de aniversario: la comparten los dos, se valida y se puede quitar', async () => {
+  assert.equal((await call('POST', '/space/since', { token: A.token, body: { date: 'ayer' } })).status, 400);
+  assert.equal((await call('POST', '/space/since', { token: A.token, body: { date: '2999-01-01' } })).status, 400);
+  assert.equal((await call('POST', '/space/since', { token: A.token, body: { date: '2025-12-07' } })).data.since, '2025-12-07');
+  assert.equal((await sync(B)).since, '2025-12-07'); // ella también la ve
+  assert.equal((await call('POST', '/space/since', { token: B.token, body: { date: '2025-12-08' } })).status, 200); // y la puede cambiar
+  assert.equal((await sync(A)).since, '2025-12-08');
+  await call('POST', '/space/since', { token: A.token, body: {} });
+  assert.equal((await sync(A)).since, null);
+});
