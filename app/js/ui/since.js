@@ -40,23 +40,21 @@ export function SinceCard() {
   const since = S.state.since;
   const partner = S.state.partner;
   const [now, setNow] = useState(Date.now());
-  const [edit, setEdit] = useState(false);
   const [date, setDate] = useState(since || '');
   const [busy, setBusy] = useState(false);
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
-  useEffect(() => { if (since) setDate(since); }, [since]);
 
   const save = async () => {
     if (!date) return;
     setBusy(true);
     const r = await S.setSince(date);
     setBusy(false);
-    if (r.ok) { setEdit(false); toast('Fecha guardada 💞', { icon: '💞' }); } else toast(r.data.error, { icon: '⚠️' });
+    if (r.ok) toast('Fecha guardada 💞', { icon: '💞' }); else toast(r.data.error, { icon: '⚠️' });
   };
   const form = html`<div class="since-form">
     <label class="since-lbl">¿Desde qué día son novios?<input type="date" max=${L.ymd()} value=${date} onInput=${(e) => setDate(e.target.value)} /></label>
-    <div class="since-btns"><button class="btn primary sm" disabled=${busy || !date} onClick=${save}>Guardar</button>${since && html`<button class="btn ghost sm" onClick=${() => setEdit(false)}>Cancelar</button>`}</div>
-    <small class="muted">La ven y la pueden cambiar los dos.</small>
+    <div class="since-btns"><button class="btn primary sm" disabled=${busy || !date} onClick=${save}>Guardar</button></div>
+    <small class="muted">Esta fecha la ven los dos.</small>
   </div>`;
 
   if (!since) {
@@ -67,8 +65,8 @@ export function SinceCard() {
   const nextTxt = `${i.next.getDate()} de ${MONTHS[i.next.getMonth()]} de ${i.next.getFullYear()}`;
   return html`<section class="card since-card rise">
     <div class="since-head"><span>💞</span><b>${i.future ? 'Falta para empezar' : 'Llevan juntos'}</b>
-      <button class="link since-edit" onClick=${() => setEdit(!edit)}>${edit ? 'Cerrar' : 'Cambiar fecha'}</button></div>
-    ${edit ? form : html`
+</div>
+    ${html`
       <div class="since-days"><b>${i.days.toLocaleString('es-MX')}</b><span>${i.days === 1 ? 'día' : 'días'}</span></div>
       <div class="since-clock">
         <div><b>${String(i.hours).padStart(2, '0')}</b><small>horas</small></div>
