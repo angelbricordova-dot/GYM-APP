@@ -23,6 +23,18 @@ export function Profile() {
   const paused = L.isPaused(me);
   useEffect(() => { S.getStatus().then((r) => r.ok && setGoogleId(r.data.googleClientId)); }, []);
 
+  const importFile = useRef();
+  const pickImport = async (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    const text = await f.text();
+    const p = S.previewImport(text);
+    if (!p) return toast('Ese archivo no parece una descarga de “Mis datos”.', { icon: '⚠️' });
+    if (!confirm(`Archivo de ${p.name || 'tu cuenta'}${p.exportedAt ? ` (${p.exportedAt.slice(0, 10)})` : ''}:\n${p.sessions} entrenos · ${p.checkins} check-ins · ${p.points} puntos de amor.\n\nSe reemplazan los datos de tu cuenta con los del archivo. ¿Importar?`)) return;
+    const r = S.importMyData(text);
+    toast(r.ok ? 'Datos importados ✅' : r.error, { icon: r.ok ? '✅' : '⚠️', body: r.ok ? 'Tus entrenos, check-ins y puntos ya están aquí' : undefined });
+  };
   const [cropFile, setCropFile] = useState(null);
   const pickAvatar = (e) => {
     const f = e.target.files[0];
@@ -102,6 +114,8 @@ export function Profile() {
       </div>
       <div class="group">
         <button class="row" onClick=${downloadData}><span class="lead"><${Icon} name="copy" size=${18} /></span><div class="grow"><b>Descargar mis datos</b></div></button>
+        <button class="row" onClick=${() => importFile.current.click()}><span class="lead"><${Icon} name="history" size=${18} /></span><div class="grow"><b>Importar mis datos</b><small class="muted">Restaura un archivo de “Descargar mis datos” (entrenos, check-ins, puntos…)</small></div></button>
+        <input ref=${importFile} type="file" accept=".json,application/json" hidden onChange=${pickImport} />
         <button class="row danger" onClick=${() => { if (confirm('¿Cerrar sesión en este teléfono? Tus datos siguen guardados en la nube.')) { closeScreen(); S.logout(); } }}><span class="lead"><${Icon} name="logout" size=${18} /></span><div class="grow"><b>Cerrar sesión</b></div></button>
       </div>
       <h3 class="sec-h">Historial</h3>

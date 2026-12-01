@@ -311,6 +311,19 @@ export function recomputeAwards(doc, extra = {}) {
   return doc;
 }
 
+/**
+ * Restaurar mis datos desde un archivo de “Descargar mis datos” (por ejemplo al pasar a otro servidor).
+ * Devuelve el documento nuevo (conservando mi id, nombre, color y zona horaria) o null si el archivo no sirve.
+ * Los puntos de retos y de “hoy no fui” (que dependen de cosas compartidas que ya no están) se fijan como puntos guardados.
+ */
+export function importDoc(file, mine) {
+  const src = file && typeof file === 'object' ? (file.me && typeof file.me === 'object' ? file.me : file) : null;
+  if (!src || !Array.isArray(src.sessions) || !src.checkins || typeof src.checkins !== 'object' || !Array.isArray(src.ledger)) return null;
+  const next = structuredClone(src);
+  next.ledger = next.ledger.map((e) => (e.key && /^(challenge|skip):/.test(e.key) ? { ...e, key: `bank:${e.key}` } : e));
+  return { ...next, id: mine.id, name: mine.name, color: mine.color, tz: mine.tz || next.tz, createdAt: mine.createdAt, onboarded: true };
+}
+
 export const balance = (doc) => doc.ledger.reduce((a, e) => a + e.delta, 0);
 export const ledgerSorted = (doc) => doc.ledger.filter((e) => !e.hidden).sort((a, b) => b.date.localeCompare(a.date) || b.ts - a.ts);
 

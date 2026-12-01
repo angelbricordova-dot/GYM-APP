@@ -175,3 +175,18 @@ test('suplementos esenciales: −5 por día pasado sin creatina o proteína (si 
   assert.equal(L.debt(z), -L.balance(z));
   assert.equal(L.debt(doc(['2026-10-01'])), 0);
 });
+
+test('importar mis datos: conserva mi identidad y fija los puntos de retos', () => {
+  const mine = { id: 'nuevo-id', name: 'Ángel', color: '#123456', tz: 'America/Mexico_City', createdAt: 5 };
+  const file = { exportedAt: '2026-12-01', me: { ...L.newDoc('viejo-id', 'Ángel Viejo'), sessions: [{ id: 's1', date: '2026-10-01', exercises: [] }], checkins: { '2026-10-01': { ts: 1, time: '10:00' } }, ledger: [{ id: 'a', key: 'gym:2026-10-01', delta: 10, reason: 'gym', date: '2026-10-01', ts: 1 }, { id: 'b', key: 'challenge:c1', delta: 30, reason: 'Reto', date: '2026-10-02', ts: 2 }, { id: 'c', key: 'skip:2026-10-03', delta: -7, reason: 'No fui', date: '2026-10-03', ts: 3 }], supps: [{ id: 'creatina', name: 'Creatina', emoji: '⚡', when: 'gym' }] } };
+  const d = L.importDoc(file, mine);
+  assert.deepEqual([d.id, d.name, d.color, d.tz], ['nuevo-id', 'Ángel', '#123456', 'America/Mexico_City']);
+  assert.equal(d.sessions.length, 1);
+  assert.equal(d.supps[0].name, 'Creatina');
+  assert.deepEqual(d.ledger.map((e) => e.key), ['gym:2026-10-01', 'bank:challenge:c1', 'bank:skip:2026-10-03']);
+  // al recalcular, los puntos fijados (bank:) NO se pierden aunque ya no existan los retos
+  L.recomputeAwards(d, {});
+  assert.ok(d.ledger.some((e) => e.key === 'bank:challenge:c1' && e.delta === 30));
+  assert.equal(L.importDoc({ foo: 1 }, mine), null);
+  assert.equal(L.importDoc(file.me, mine).sessions.length, 1); // también acepta el documento suelto
+});

@@ -492,6 +492,24 @@ export const pendingForMe = () => [...state.vouchers.filter((v) => (v.by !== sta
 /** Premios aceptados cuyo precio mi pareja quiere cambiar (me toca decidir). */
 export const priceChangesForMe = () => state.proposals.filter((p) => p.status === 'accepted' && p.change && p.change.by !== state.auth?.uid);
 
+/** Restaura mis datos desde el texto de un archivo de “Descargar mis datos”. */
+export function importMyData(text) {
+  let file;
+  try { file = JSON.parse(text); } catch { return { ok: false, error: 'Ese archivo no es válido.' }; }
+  const next = L.importDoc(file, state.me);
+  if (!next) return { ok: false, error: 'Ese archivo no parece una descarga de “Mis datos”.' };
+  update((me) => { for (const k of Object.keys(me)) delete me[k]; Object.assign(me, next); });
+  return { ok: true };
+}
+/** Un resumen de lo que trae el archivo (para confirmar antes de importar). */
+export function previewImport(text) {
+  try {
+    const file = JSON.parse(text);
+    const d = L.importDoc(file, state.me);
+    return d ? { name: file.me?.name || file.name || '', sessions: d.sessions.length, checkins: Object.keys(d.checkins).length, points: L.balance(d), exportedAt: file.exportedAt || '' } : null;
+  } catch { return null; }
+}
+
 export function exportJSON() {
   return JSON.stringify({ exportedAt: new Date().toISOString(), me: state.me, partner: state.partner?.doc }, null, 2);
 }
