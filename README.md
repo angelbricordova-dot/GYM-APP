@@ -38,10 +38,46 @@ app/                      la app (HTML/CSS/JS sin build; Preact vendorizado en a
   js/ui/*.js              pantallas y componentes
 tests/                    API, lógica y diseño (node --test)
 tools/dev-server.mjs      servidor local con la misma API
+tools/migrate-storage.mjs copia todos los datos entre Netlify, Vercel o una carpeta
+api/[...path].mjs         punto de entrada de la API en Vercel (vercel.json)
 tools/make-icons.mjs      genera los iconos (corazón con pesa sobre degradado) desde tools/logo-source.png
 ```
 
-## Publicar en Netlify
+## Publicar en Vercel (recomendado ahora)
+
+La app funciona igual en Vercel: `vercel.json` publica `app/`, `api/[...path].mjs` es la API y los datos viven en **Upstash Redis** (datos) + **Vercel Blob privado** (fotos y videos). Todo tiene plan gratis.
+
+1. En <https://vercel.com> → **Add New → Project → Import** este repo de GitHub (la rama a publicar). No cambies nada: Vercel lee `vercel.json`.
+2. En el proyecto → **Storage → Create Database**:
+   - **Upstash → Redis** (plan Free). Al conectarlo al proyecto, Vercel crea solo `KV_REST_API_URL` y `KV_REST_API_TOKEN`.
+   - **Blob** → muy importante: elige acceso **Private** (así las fotos no son públicas). Crea solo `BLOB_READ_WRITE_TOKEN`.
+3. **Settings → Environment Variables**: `SETUP_CODE` (una palabra secreta), `CRON_SECRET` (otra palabra secreta, para los recordatorios) y, si usan Google, `GOOGLE_CLIENT_ID`.
+4. **Deployments → Redeploy** (para que lea las variables nuevas).
+5. **Recordatorios cada hora** (gym, suplementos 8 pm, pregunta del día 7 pm, límites de retos, “lo haré más tarde”): el cron nativo de Vercel Hobby es solo diario, así que usa un temporizador gratis, por ejemplo <https://cron-job.org>: una tarea **cada hora** que abra `https://TU-SITIO.vercel.app/api/cron?key=TU_CRON_SECRET`.
+6. Abre la URL nueva en el celular → **Crear nuestro espacio** (o sigue con “Pasar los datos de Netlify”).
+7. **iPhone**: Safari → Compartir → **Agregar a pantalla de inicio**. Es una app nueva (otra dirección): cada quien vuelve a iniciar sesión y a activar las notificaciones.
+
+Si usan Google: en Google Cloud → Credenciales → tu ID de cliente → **Orígenes de JavaScript autorizados**, agrega la dirección nueva de Vercel.
+
+### Pasar los datos de Netlify a Vercel
+
+Las fotos, notas, retos, puntos y cuentas **no se mueven solos**: viven en el almacenamiento del sitio viejo de Netlify. Para copiarlos (con el sitio de Vercel ya creado y sus variables listas):
+
+```bash
+# 1) respaldo del sitio viejo (necesita NETLIFY_SITE_ID y NETLIFY_AUTH_TOKEN: un “personal access token” de Netlify)
+node tools/migrate-storage.mjs --from netlify --to dir:./respaldo
+# 2) subirlo al sitio nuevo (con KV_REST_API_URL, KV_REST_API_TOKEN y BLOB_READ_WRITE_TOKEN del proyecto de Vercel)
+node tools/migrate-storage.mjs --from dir:./respaldo --to vercel
+```
+
+Se conservan cuentas (nombre y PIN), la pareja, notas, retos, premios, puntos, preguntas, fotos y videos. No se copian la dirección del sitio ni el “rev” (se regeneran). Como la dirección cambia, las **notificaciones** hay que volver a activarlas en cada teléfono.
+
+### Límites en Vercel
+
+- Cada petición admite como máximo **4.5 MB**: los videos de retos pesan máx. 4 MB (la app comprime sola).
+- Gratis: Redis ~500 mil comandos al mes (la app consulta poco: solo pregunta “¿hay algo nuevo?” y lee todo solo si cambió algo) y Blob 1 GB.
+
+## Publicar en Netlify (antes)
 
 1. **Add new site → Import an existing project → GitHub** y elige este repo (la rama a publicar).
 2. Netlify lee `netlify.toml`. No hace falta comando de build: instala `@netlify/blobs` y publica `app/`.

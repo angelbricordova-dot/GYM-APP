@@ -5,7 +5,7 @@ import { processImage, compressVideo, fixWebmDuration } from '../photos.js';
 import { Icon, Points, Sheet, Stepper, Field, Empty, Segmented, SaveButton, toast, cx, fmtDay } from './kit.js';
 
 const IDEAS = ['10 flexiones', '20 sentadillas', 'Plancha 1 minuto', '30 abdominales', '15 min de caminata', '10 min de estiramiento'];
-const MAX_MB = 5;
+const MAX_MB = 4; // Vercel limita cada petición a 4.5 MB
 
 const nameOf = (id) => (id === S.state.auth.uid ? 'Tú' : S.state.partner?.name || 'Tu pareja');
 const STATUS = { open: 'Pendiente', started: 'En curso', submitted: 'En revisión', approved: 'Cumplido', rejected: 'Por repetir', cancelled: 'Cancelado' };

@@ -9,7 +9,7 @@ const fresh = () => ({
   auth: null, // { token, uid }
   me: null,
   partner: null, // { id, name, doc, updatedAt }
-  proposals: [], vouchers: [], messages: [], challenges: [], routines: [], gifts: [], since: null,
+  proposals: [], vouchers: [], messages: [], challenges: [], routines: [], gifts: [], since: null, rev: null,
   account: null, // { google, email, hasPin }
   invite: null,
   pendingInvite: null, // código que llegó por enlace (?join=CODIGO) antes de tener cuenta
@@ -211,7 +211,7 @@ export async function syncNow() {
       if (state.dirty) { const r = await call('PUT', '/me', { doc: state.me }); if (r.ok) { if (state.me) state.meSyncedAt = state.me.updatedAt; state.dirty = false; } }
     }
     // 3) traer lo nuevo
-    const q = `/sync?meAt=${state.meSyncedAt}&partnerAt=${state.partner?.updatedAt || 0}`;
+    const q = `/sync?meAt=${state.meSyncedAt}&partnerAt=${state.partner?.updatedAt || 0}${state.rev ? `&rev=${encodeURIComponent(state.rev)}` : ''}`; // `rev`: si lo compartido no cambió, el servidor no lo manda
     const res = await call('GET', q);
     if (res.ok) {
       const d = res.data;
@@ -220,7 +220,9 @@ export async function syncNow() {
       state.partner = d.partner ? { id: d.partner.id, name: d.partner.name, updatedAt: d.partner.updatedAt, doc: d.partner.doc || state.partner?.doc || null, push: !!d.partnerPush } : null;
       state.invite = d.inviteCode;
       if (d.partner && state.pendingInvite) state.pendingInvite = null; // un enlace de invitación ya no aplica si tengo pareja
-      state.proposals = d.proposals; state.vouchers = d.vouchers; state.messages = d.messages; state.challenges = d.challenges || []; state.routines = d.routines || []; state.gifts = d.gifts || []; state.since = d.since || null;
+      if (d.proposals) { state.proposals = d.proposals; state.vouchers = d.vouchers; state.messages = d.messages; state.challenges = d.challenges || []; state.routines = d.routines || []; state.gifts = d.gifts || []; }
+      state.rev = d.rev || null;
+      state.since = d.since || null;
       state.account = d.account || null;
       reconcilePoints();
       if (notifier && state.partner) {
@@ -243,7 +245,10 @@ export function startSyncLoop() {
   document.addEventListener('visibilitychange', kick);
   addEventListener('online', kick);
   addEventListener('focus', kick);
-  setInterval(kick, 15_000); // con la app abierta se revisa cada 15 s (las notificaciones push cubren cuando está cerrada)
+  // con la app abierta se revisa cada 15 s; si llevas 3 minutos sin tocar nada, cada minuto (las notificaciones push cubren cuando está cerrada)
+  let touched = Date.now(), tick = 0;
+  for (const ev of ['pointerdown', 'keydown', 'scroll']) addEventListener(ev, () => { touched = Date.now(); }, { passive: true, capture: true });
+  setInterval(() => { tick++; if (Date.now() - touched > 180_000 && tick % 4) return; kick(); }, 15_000);
   kick();
 }
 
@@ -560,7 +565,7 @@ export async function rename(name) {
 export async function leavePartner() {
   await syncNow(); // primero subo mis cambios para que no se pisen
   const res = await call('POST', '/me/leave');
-  if (res.ok) { state.partner = null; state.since = null; state.messages = []; state.challenges = []; state.proposals = []; state.vouchers = []; state.routines = []; state.gifts = []; state.invite = res.data.inviteCode; commit(); await syncNow(); }
+  if (res.ok) { state.partner = null; state.since = null; state.rev = null; state.messages = []; state.challenges = []; state.proposals = []; state.vouchers = []; state.routines = []; state.gifts = []; state.invite = res.data.inviteCode; commit(); await syncNow(); }
   return res;
 }
 /** Ya con cuenta y sin pareja: unirme al espacio de otra persona con su código. */

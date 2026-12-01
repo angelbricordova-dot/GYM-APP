@@ -94,7 +94,7 @@ export function Profile() {
 
       <h3 class="sec-h">Cuenta</h3>
       <div class="group pad stack">
-        <div class="acct"><span class="lead"><${Icon} name="lock" size=${18} /></span><div class="grow"><b>Google</b><small class="muted">${acc.google ? `Vinculada${acc.email ? ` · ${acc.email}` : ''}` : googleId ? 'Vincula tu cuenta para entrar con un toque' : 'No disponible: falta configurar GOOGLE_CLIENT_ID en Netlify'}</small></div></div>
+        <div class="acct"><span class="lead"><${Icon} name="lock" size=${18} /></span><div class="grow"><b>Google</b><small class="muted">${acc.google ? `Vinculada${acc.email ? ` · ${acc.email}` : ''}` : googleId ? 'Vincula tu cuenta para entrar con un toque' : 'No disponible: falta configurar GOOGLE_CLIENT_ID en el servidor'}</small></div></div>
         ${!acc.google && googleId && html`<${GoogleButton} clientId=${googleId} onCredential=${link} text="continue_with" />`}
         <${Field} label=${acc.hasPin ? 'Cambiar PIN (4 a 8 números)' : 'Crear un PIN (4 a 8 números)'} hint="Sirve para entrar desde otro teléfono sin Google.">
           <div class="inline"><input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" value=${pin} onInput=${(e) => setPin(e.target.value)} /><button class="btn tinted" disabled=${pin.length < 4} onClick=${savePin}>Guardar</button></div>

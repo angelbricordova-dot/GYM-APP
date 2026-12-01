@@ -181,3 +181,15 @@ test('fecha de aniversario: la comparten los dos, se valida y se puede quitar', 
   await call('POST', '/space/since', { token: A.token, body: {} });
   assert.equal((await sync(A)).since, null);
 });
+
+test('sync liviano: si lo compartido no cambió, no se vuelve a mandar; al cambiar algo, sí', async () => {
+  const full = (await call('GET', '/sync?meAt=0', { token: A.token })).data;
+  assert.ok(full.rev && Array.isArray(full.messages));
+  const same = (await call('GET', `/sync?meAt=0&rev=${encodeURIComponent(full.rev)}`, { token: A.token })).data;
+  assert.equal(same.rev, full.rev);
+  assert.equal(same.messages, undefined); // nada nuevo: no se manda
+  await call('POST', '/messages', { token: B.token, body: { text: 'hola 💗', kind: 'text' } });
+  const next = (await call('GET', `/sync?meAt=0&rev=${encodeURIComponent(full.rev)}`, { token: A.token })).data;
+  assert.notEqual(next.rev, full.rev);
+  assert.ok(next.messages.some((m) => m.text === 'hola 💗'));
+});

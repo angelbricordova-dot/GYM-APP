@@ -1,4 +1,4 @@
-// API de Lindwyrm (un solo handler para Netlify Functions y para el servidor local).
+// API de Lindwyrm (un solo handler para Vercel, Netlify Functions y el servidor local).
 // Espacio para exactamente 2 personas. Cada una es dueña de su propio documento (`user/<id>.doc`);
 // lo compartido (propuestas, cupones, mensajes, fotos) vive en claves aparte para que no se pisen.
 import { randomBytes, randomUUID, scrypt, timingSafeEqual, createHmac, createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto';
@@ -16,14 +16,14 @@ const music = createMusic(db);
 const reply = (r) => (r.error ? fail(r.status || 409, r.error) : json(200, r));
 export const runReminders = async (now) => {
   const r = await push.runReminders(now);
-  await settleLate(now ? +now : Date.now());
+  await settleLate(now ? +now : Date.now(), null, true);
   r.quiz = await quizReminders(now ? new Date(now) : new Date()); // aparte de `sent` (recordatorios de gym/suplementos)
   return r;
 };
 const TOKEN_DAYS = 180;
-const MAX_DOC = 1_500_000;
+const MAX_DOC = 900_000; // (Redis admite ~1 MB por escritura)
 const MAX_PHOTO = 1_500_000; // la app ya las manda comprimidas (~200–300 KB)
-const MAX_EVIDENCE = 5_000_000;
+const MAX_EVIDENCE = 4_200_000; // Vercel limita el cuerpo de una petición a 4.5 MB
 const EVIDENCE_TYPES = ['video/mp4', 'video/webm', 'video/quicktime', 'image/jpeg'];
 
 const json = (status, body, headers = {}) =>
@@ -290,7 +290,7 @@ async function login(body) {
  */
 async function recover(body) {
   const secret = process.env.SETUP_CODE;
-  if (!secret) return fail(403, 'Para recuperar el acceso define SETUP_CODE en Netlify (Environment variables) y vuelve a desplegar.');
+  if (!secret) return fail(403, 'Para recuperar el acceso define SETUP_CODE en las variables de entorno del servidor y vuelve a desplegar.');
   const meta = await db.get('meta');
   if (!meta) return fail(404, 'Aún no existe el espacio.');
   const f = meta.recoverFails || { n: 0, until: 0 };
@@ -337,7 +337,7 @@ async function listItems(prefix, limit, sp) {
   const keys = await db.list(prefix);
   const out = [];
   for (let i = keys.length - 1; i >= 0 && out.length < limit; i -= 20) {
-    const items = await Promise.all(keys.slice(Math.max(0, i - 19), i + 1).map((k) => db.get(k)));
+    const items = await db.getMany(keys.slice(Math.max(0, i - 19), i + 1));
     for (let j = items.length - 1; j >= 0 && out.length < limit; j--) if (inSpace(items[j], sp)) out.push(items[j]);
   }
   return out.reverse();
@@ -351,7 +351,9 @@ async function sync(user, url) {
   const partnerRec = partnerId ? await db.get(`user/${partnerId}`) : null;
   const meAt = Number(url.searchParams.get('meAt')) || 0;
   const partnerAt = Number(url.searchParams.get('partnerAt')) || 0;
-  const [proposals, vouchers, messages, challenges, routines, gifts] = await Promise.all([listItems('proposal/', 100, sp), listItems('voucher/', 60, sp), listItems('message/', 60, sp), listItems('challenge/', 80, sp), listItems('routine/', 40, sp), listItems('gift/', 30, sp)]);
+  const rev = await db.getRev();
+  const unchanged = !!url.searchParams.get('rev') && url.searchParams.get('rev') === rev; // la app ya tiene lo compartido: no se vuelve a leer ni a mandar
+  const [proposals, vouchers, messages, challenges, routines, gifts] = unchanged ? [] : await Promise.all([listItems('proposal/', 100, sp), listItems('voucher/', 60, sp), listItems('message/', 60, sp), listItems('challenge/', 80, sp), listItems('routine/', 40, sp), listItems('gift/', 30, sp)]);
   return json(200, {
     me: user.doc.updatedAt > meAt ? user.doc : null,
     partner: partnerRec
@@ -359,7 +361,8 @@ async function sync(user, url) {
       : null,
     inviteCode: sp && !partnerRec ? sp.inviteCode : null,
     since: sp?.since || null, // fecha en que empezaron (la comparten los dos)
-    proposals, vouchers, messages, challenges, routines, gifts,
+    rev,
+    ...(unchanged ? {} : { proposals, vouchers, messages, challenges, routines, gifts }),
     partnerPush: partnerRec ? (partnerRec.push || []).length > 0 : false, // ¿mi pareja puede recibir avisos? (para avisarme si no)
     account: { google: !!user.googleSub, email: user.email || '', hasPin: !!user.hash, push: { devices: (user.push || []).length, prefs: { ...DEFAULT_PREFS, ...user.pushPrefs }, error: user.pushError || null } },
     serverTime: Date.now(),
@@ -619,7 +622,10 @@ function endOfDay(date, tz = 'UTC') {
 }
 
 /** Revisa los retos con límite vencido: si no los cumplió a tiempo, pierde puntos (una sola vez). `only`: ids de retos a revisar (si no, todos). */
-async function settleLate(now = Date.now(), only = null) {
+let lastLateScan = 0;
+async function settleLate(now = Date.now(), only = null, force = false) {
+  if (!force && Date.now() - lastLateScan < 5 * 60_000) return 0; // en cada revisión de la app no hace falta recorrer todos los retos: cada 5 min basta (y la tarea horaria lo fuerza)
+  lastLateScan = Date.now();
   let n = 0;
   for (const key of await db.list('challenge/')) {
     if (only && !only.some((id) => key.endsWith(`-${id}`))) continue;
@@ -681,7 +687,7 @@ async function challengeAction(user, id, action, req, url, body) {
     const type = (req.headers.get('content-type') || '').split(';')[0].trim();
     if (!EVIDENCE_TYPES.includes(type)) return fail(400, 'Formato no admitido. Usa video MP4/WebM o foto JPEG.');
     const buf = Buffer.from(await req.arrayBuffer());
-    if (buf.length > MAX_EVIDENCE) return fail(413, 'El archivo pesa demasiado (máx. 5 MB). Graba un video más corto.');
+    if (buf.length > MAX_EVIDENCE) return fail(413, 'El archivo pesa demasiado (máx. 4 MB). Graba un video más corto.');
     if (type === 'image/jpeg' && (buf[0] !== 0xff || buf[1] !== 0xd8)) return fail(400, 'Foto inválida.');
     if (c.proof === 'photo' && type.startsWith('video')) return fail(400, 'Este reto se demuestra con una foto.');
     if (c.proof === 'video' && type.startsWith('image')) return fail(400, 'Este reto se demuestra con un video.');
@@ -1232,6 +1238,17 @@ async function quizReminders(now) {
   return sent;
 }
 
+/** Tarea horaria (recordatorios, límites de retos…). En Vercel Hobby el cron nativo es solo diario: un temporizador gratuito llama aquí cada hora con CRON_SECRET. */
+async function cronRoute(req, url) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return fail(404, 'Ruta no encontrada.');
+  const given = (req.headers.get('authorization') || '').replace(/^Bearer /, '') || url.searchParams.get('key') || '';
+  const a = createHash('sha256').update(given).digest(), b = createHash('sha256').update(secret).digest();
+  if (!timingSafeEqual(a, b)) return fail(401, 'Clave inválida.');
+  const r = await runReminders();
+  return json(200, { ok: true, ...r });
+}
+
 // ---------- router ----------
 export default async function handler(req) {
   try {
@@ -1248,6 +1265,7 @@ export default async function handler(req) {
     if (m === 'POST' && path === '/auth/google') return await googleAuth(await body());
     if (m === 'POST' && path === '/login') return await login(await body());
     if (m === 'POST' && path === '/recover') return await recover(await body());
+    if (m === 'GET' && path === '/cron') return await cronRoute(req, url); // la llama un temporizador externo cada hora (ver README)
 
     const user = await authUser(req);
     if (!user) return await fail(401, 'Sesión no válida. Vuelve a entrar.');

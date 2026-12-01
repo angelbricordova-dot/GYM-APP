@@ -109,9 +109,9 @@ export function Auth() {
     <button class="back" onClick=${() => { setMode('login'); setError(''); }}><${Icon} name="left" size=${20} /> Atrás</button>
     <h1>Recuperar mi acceso</h1>
     ${!info?.needsSetupCode
-      ? html`<p class="lead">Para recuperar el acceso hace falta el <b>código de configuración</b>, y esta app todavía no tiene uno. En Netlify abre <b>Site configuration → Environment variables</b>, crea <b>SETUP_CODE</b> con una palabra secreta, vuelve a desplegar (<b>Deploys → Trigger deploy</b>) y regresa aquí.</p>`
+      ? html`<p class="lead">Para recuperar el acceso hace falta el <b>código de configuración</b>, y esta app todavía no tiene uno. En Vercel abre tu proyecto → <b>Settings → Environment Variables</b>, crea <b>SETUP_CODE</b> con una palabra secreta, vuelve a desplegar (<b>Deployments → Redeploy</b>) y regresa aquí.</p>`
       : !rec.names
-        ? html`<p class="lead">Escribe el código de configuración (el valor de SETUP_CODE en Netlify).</p>
+        ? html`<p class="lead">Escribe el código de configuración (el valor de SETUP_CODE en las variables de entorno del servidor).</p>
           <${Field} label="Código de configuración"><input value=${f.setupCode} onInput=${set('setupCode')} autocomplete="off" autocapitalize="none" /><//>
           ${error && html`<p class="notice" role="alert">${error}</p>`}
           <button class="btn primary block lg" disabled=${!f.setupCode || busy} onClick=${recList}>${busy ? 'Un momento…' : 'Continuar'}</button>`
@@ -202,7 +202,7 @@ export function Auth() {
     <h1>${titles[mode]}</h1>
     ${mode === 'join' && inviter && html`<div class="invited"><span>💌</span><div><b>${inviter} te invitó a Lindwyrm</b><small>Crea tu perfil para continuar</small></div></div>`}
     ${mode === 'join' && html`<${Field} label="Código de invitación"><input value=${f.code} onInput=${set('code')} maxlength="12" autocapitalize="characters" autocomplete="off" class="code-input" /><//>`}
-    ${mode === 'setup' && info?.needsSetupCode && html`<${Field} label="Código de configuración" hint="Es el valor de SETUP_CODE en Netlify."><input value=${f.setupCode} onInput=${set('setupCode')} autocomplete="off" /><//>`}
+    ${mode === 'setup' && info?.needsSetupCode && html`<${Field} label="Código de configuración" hint="Es el valor de SETUP_CODE en las variables de entorno del servidor."><input value=${f.setupCode} onInput=${set('setupCode')} autocomplete="off" /><//>`}
     ${google && html`<${GoogleButton} clientId=${google} onCredential=${withGoogle} text=${gText} key=${mode} />${html`<div class="or"><span>o con nombre y PIN</span></div>`}`}
     <form class="stack" onSubmit=${submit}>
       <${Field} label="Tu nombre"><input value=${f.name} onInput=${set('name')} maxlength="20" autocomplete="username" autocapitalize="words" required /><//>

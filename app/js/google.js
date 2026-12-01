@@ -1,5 +1,5 @@
 // “Iniciar sesión con Google” (Google Identity Services). El botón lo dibuja Google; nosotros solo
-// recibimos un ID token que el servidor verifica. Requiere GOOGLE_CLIENT_ID en Netlify.
+// recibimos un ID token que el servidor verifica. Requiere GOOGLE_CLIENT_ID en las variables de entorno.
 let loading;
 
 export const loadGoogle = () =>
