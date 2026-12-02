@@ -39,13 +39,13 @@ app/                      la app (HTML/CSS/JS sin build; Preact vendorizado en a
 tests/                    API, lógica y diseño (node --test)
 tools/dev-server.mjs      servidor local con la misma API
 tools/migrate-storage.mjs copia todos los datos entre Netlify, Vercel o una carpeta
-api/[...path].mjs         punto de entrada de la API en Vercel (vercel.json)
+api/index.mjs         punto de entrada de la API en Vercel (vercel.json)
 tools/make-icons.mjs      genera los iconos (corazón con pesa sobre degradado) desde tools/logo-source.png
 ```
 
 ## Publicar en Vercel (recomendado ahora)
 
-La app funciona igual en Vercel: `vercel.json` publica `app/`, `api/[...path].mjs` es la API y los datos viven en **Upstash Redis** (datos) + **Vercel Blob privado** (fotos y videos). Todo tiene plan gratis.
+La app funciona igual en Vercel: `vercel.json` publica `app/`, `api/index.mjs` es la API y los datos viven en **Upstash Redis** (datos) + **Vercel Blob privado** (fotos y videos). Todo tiene plan gratis.
 
 1. En <https://vercel.com> → **Add New → Project → Import** este repo de GitHub (la rama a publicar). No cambies nada: Vercel lee `vercel.json`.
 2. En el proyecto → **Storage → Create Database**:
