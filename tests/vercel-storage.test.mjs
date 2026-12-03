@@ -99,3 +99,17 @@ test('tarea horaria: solo con CRON_SECRET y la clave correcta', async () => {
   assert.equal((await get('/cron', { authorization: 'Bearer s3cret' })).status, 200); // así la llama el cron de Vercel
   delete process.env.CRON_SECRET;
 });
+
+test('diagnóstico del servidor: dice si Redis y Blob funcionan', async () => {
+  const r = await call('GET', '/diag', { token: B.token });
+  assert.deepEqual([r.data.storage, r.data.redis, r.data.blob], ['vercel', 'ok', 'ok']);
+  assert.equal(r.data.vars.KV_REST_API_URL, true);
+  // si Blob falla (p. ej. tienda pública en vez de privada), el mensaje lo dice
+  const real = _vercel.blob.put;
+  _vercel.blob.put = async () => { throw new Error('Vercel Blob: Cannot use private access on a public store'); };
+  const bad = await call('GET', '/diag', { token: B.token });
+  assert.match(bad.data.blob, /falla: .*private access/);
+  assert.equal(bad.data.redis, 'ok');
+  _vercel.blob.put = real;
+  assert.equal((await call('GET', '/diag')).status, 401); // solo con sesión
+});

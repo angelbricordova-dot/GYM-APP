@@ -1238,6 +1238,20 @@ async function quizReminders(now) {
   return sent;
 }
 
+/** Prueba el almacenamiento (datos y fotos) y dice qué falla, sin mostrar claves. Sirve para saber si Vercel tiene bien conectado Redis y Blob. */
+async function diag() {
+  const out = { storage: process.env.LOCAL_DB_DIR ? 'local' : (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL) ? 'vercel' : 'netlify', redis: null, blob: null, vars: {} };
+  if (out.storage === 'vercel') out.vars = { KV_REST_API_URL: !!process.env.KV_REST_API_URL, KV_REST_API_TOKEN: !!process.env.KV_REST_API_TOKEN, BLOB_READ_WRITE_TOKEN: !!process.env.BLOB_READ_WRITE_TOKEN, CRON_SECRET: !!process.env.CRON_SECRET };
+  try { await db.set('diag', { t: Date.now() }); out.redis = (await db.get('diag')) ? 'ok' : 'no se pudo leer lo escrito'; } catch (e) { out.redis = `falla: ${String(e.message).slice(0, 140)}`; }
+  try {
+    await db.setBin('photo/diag/prueba-000001', Buffer.from([0xff, 0xd8, 1, 2, 3]), 'image/jpeg');
+    const b = await db.getBin('photo/diag/prueba-000001');
+    out.blob = b && b.data.length === 5 ? 'ok' : 'no se pudo leer lo escrito';
+    await db.del('photo/diag/prueba-000001');
+  } catch (e) { out.blob = `falla: ${String(e.message).slice(0, 200)}`; }
+  return out;
+}
+
 /** Tarea horaria (recordatorios, límites de retos…). En Vercel Hobby el cron nativo es solo diario: un temporizador gratuito llama aquí cada hora con CRON_SECRET. */
 async function cronRoute(req, url) {
   const secret = process.env.CRON_SECRET;
@@ -1287,6 +1301,7 @@ export default async function handler(req) {
       if (b.jam && r.item) await tell(user, { type: 'notes', title: `🎧 ${first(user.name)} se unió a tu música`, body: r.item.title, url: '/?tab=today', tag: 'jam' }); // Jam: se unió a lo que ella escucha
       return reply(r);
     }
+    if (m === 'GET' && path === '/diag') return json(200, await diag());
     if (m === 'POST' && path === '/supps/remind') return await suppNudge(user);
     if (m === 'GET' && path === '/quiz/today') return await quizToday(user, url);
     if (m === 'POST' && path === '/quiz/answer') return await quizAnswer(user, await body());

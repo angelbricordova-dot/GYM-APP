@@ -203,7 +203,8 @@ export async function syncNow() {
         const blob = await getPhoto(`${state.auth.uid}/${c.photo}`);
         if (!blob) { c.photoUp = true; state.dirty = true; continue; } // la foto se perdió del teléfono: no reintentar
         const res = await call('POST', `/photo?id=${c.photo}`, undefined, { raw: blob });
-        if (!res.ok) break;
+        if (!res.ok) { net.photoError = res.data.error || `no se pudo subir (${res.status})`; break; }
+        net.photoError = null;
         c.photoUp = true;
         state.me.updatedAt = Date.now();
         state.dirty = true;

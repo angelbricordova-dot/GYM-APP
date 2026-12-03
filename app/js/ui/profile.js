@@ -113,6 +113,7 @@ export function Profile() {
         <//>
       </div>
       <div class="group">
+        <button class="row" onClick=${probarServidor}><span class="lead"><${Icon} name="info" size=${18} /></span><div class="grow"><b>Probar el servidor</b><small class="muted">Revisa que se guarden datos y fotos${S.net.photoError ? ` · última foto sin subir: ${S.net.photoError}` : ''}</small></div></button>
         <button class="row" onClick=${downloadData}><span class="lead"><${Icon} name="copy" size=${18} /></span><div class="grow"><b>Descargar mis datos</b></div></button>
         <button class="row" onClick=${() => importFile.current.click()}><span class="lead"><${Icon} name="history" size=${18} /></span><div class="grow"><b>Importar mis datos</b><small class="muted">Restaura un archivo de “Descargar mis datos” (entrenos, check-ins, puntos…)</small></div></button>
         <input ref=${importFile} type="file" accept=".json,application/json" hidden onChange=${pickImport} />
@@ -182,6 +183,14 @@ export function Onboarding({ onClose }) {
       </div>
     </div></div>
   </div>`;
+}
+
+async function probarServidor() {
+  const r = await S.request('GET', '/diag');
+  if (!r.ok) return toast(r.data.error || `El servidor no respondió bien (${r.status || 'sin conexión'})`, { icon: '⚠️', ms: 9000 });
+  const d = r.data;
+  const miss = Object.entries(d.vars || {}).filter(([, v]) => !v).map(([k]) => k);
+  toast(d.redis === 'ok' && d.blob === 'ok' ? 'Todo bien: datos y fotos se guardan ✅' : 'Hay un problema', { icon: d.redis === 'ok' && d.blob === 'ok' ? '✅' : '⚠️', ms: 12000, body: `Datos: ${d.redis} · Fotos: ${d.blob}${miss.length ? ` · faltan variables: ${miss.join(', ')}` : ''}` });
 }
 
 function downloadData() {
