@@ -189,8 +189,9 @@ async function probarServidor() {
   const r = await S.request('GET', '/diag');
   if (!r.ok) return toast(r.data.error || `El servidor no respondió bien (${r.status || 'sin conexión'})`, { icon: '⚠️', ms: 9000 });
   const d = r.data;
+  if (d.redis === 'ok' && d.blob === 'ok') await S.syncNow(); // y de paso reintenta subir las fotos que se hayan quedado pendientes
   const miss = Object.entries(d.vars || {}).filter(([, v]) => !v).map(([k]) => k);
-  toast(d.redis === 'ok' && d.blob === 'ok' ? 'Todo bien: datos y fotos se guardan ✅' : 'Hay un problema', { icon: d.redis === 'ok' && d.blob === 'ok' ? '✅' : '⚠️', ms: 12000, body: `Datos: ${d.redis} · Fotos: ${d.blob}${miss.length ? ` · faltan variables: ${miss.join(', ')}` : ''}` });
+  toast(d.redis === 'ok' && d.blob === 'ok' ? 'Todo bien: datos y fotos se guardan ✅' : 'Hay un problema', { icon: d.redis === 'ok' && d.blob === 'ok' ? '✅' : '⚠️', ms: 12000, body: `Datos: ${d.redis} · Fotos: ${d.blob}${S.net.photoError ? ` · foto pendiente: ${S.net.photoError}` : ''}${miss.length ? ` · faltan variables: ${miss.join(', ')}` : ''}` });
 }
 
 function downloadData() {

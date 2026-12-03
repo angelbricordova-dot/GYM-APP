@@ -47,6 +47,7 @@ export function DaySheet({ doc, date, isMe, onClose }) {
   const reactions = S.state.messages.filter((m) => m.kind === 'reaction' && m.ref?.uid === doc.id && m.ref?.date === date);
   const [sent, setSent] = useState([]);
   const [photoUrl, setPhotoUrl] = useState(null);
+  const [missing, setMissing] = useState(false); // la foto no está en el servidor
   useEffect(() => { let live = true; if (ck?.photo) S.loadPhoto(doc.id, ck.photo).then((u) => live && setPhotoUrl(u)).catch(() => {}); return () => { live = false; }; }, [doc.id, ck?.photo]);
   if (!ck) return null;
 
@@ -58,8 +59,11 @@ export function DaySheet({ doc, date, isMe, onClose }) {
 
   return html`<${Sheet} title=${fmtLong(date)} onClose=${onClose}>
     ${ck.photo
-      ? html`<${Photo} uid=${doc.id} pid=${ck.photo} class="day-photo" alt="Foto del espejo" />`
+      ? html`<${Photo} uid=${doc.id} pid=${ck.photo} class="day-photo" alt="Foto del espejo" onMissing=${() => setMissing(true)} />`
       : html`<div class="day-photo none"><${Icon} name="camera" size=${28} /><span>Sin foto</span></div>`}
+    ${ck.photo && missing && html`<p class="notice small">${isMe
+      ? (ck.photoUp ? 'Esta foto ya no está en el servidor (pudo quedarse en el servidor anterior).' : 'Esta foto aún no se sube al servidor: se sube sola cuando abras la app con señal.')
+      : (ck.photoUp ? `Esta foto no está en el servidor (quizá se tomó en el servidor anterior).` : `${S.state.partner?.name || 'Tu pareja'} aún no sube esta foto: aparece cuando abra la app con señal.`)}</p>`}
     ${ck.photo && html`<${SaveButton} url=${photoUrl} name=${`lindwyrm-${(isMe ? S.state.me.name : S.state.partner?.name || 'foto').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${date}`} />`}
     <div class="row-between"><b>${ck.time} h</b>${isMe && ck.photo && !ck.photoUp && html`<span class="chip warn">Subiendo cuando haya señal</span>`}</div>
     ${sessions.map((s) => html`<div class="mini-session">

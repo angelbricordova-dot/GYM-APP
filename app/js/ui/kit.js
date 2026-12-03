@@ -95,13 +95,13 @@ export const Flame = ({ size = 24, lit = true, class: c }) => html`<svg class=${
 </svg>`;
 
 // ---------- foto y avatar ----------
-export function Photo({ uid, pid, class: c, alt = 'Foto', onClick }) {
+export function Photo({ uid, pid, class: c, alt = 'Foto', onClick, onMissing }) {
   const [src, setSrc] = useState(null);
   const [err, setErr] = useState(false);
   useEffect(() => {
     let live = true;
     setSrc(null); setErr(false);
-    if (uid && pid) S.loadPhoto(uid, pid).then((u) => live && (u ? setSrc(u) : setErr(true))).catch(() => live && setErr(true));
+    if (uid && pid) S.loadPhoto(uid, pid).then((u) => live && (u ? setSrc(u) : (setErr(true), onMissing?.()))).catch(() => { if (live) { setErr(true); onMissing?.(); } });
     return () => { live = false; };
   }, [uid, pid]);
   if (src) return html`<img class=${cx('photo', c)} src=${src} alt=${alt} onClick=${onClick} />`;
